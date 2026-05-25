@@ -1,0 +1,507 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "38701245",
+   "metadata": {},
+   "source": [
+    "Some of the photos can be put into the src. Some of the graphs are unnessary. Things can be improved\n",
+    "\n",
+    "then have interpretation. \n",
+    "\n",
+    "Don't forget the readme and AI usage. It is some marks. \n",
+    "\n",
+    "Don't give him bad graphs. He would prefer small, good tables. \n",
+    "\n",
+    "Avoid big chunks of code in the notebook as much as possible. \n"
+   ]
+  }
+ ],
+ "metadata": {
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "a2ff35d6",
+   "metadata": {},
+   "source": [
+    "# A3 Trading Desk Analysis\n",
+    "\n",
+    "This notebook constructs a multi-instrument derivatives portfolio, computes key risk metrics, and runs scenario analysis across a range of market shocks.\n",
+    "\n",
+    "> **Note:** Replace the portfolio description above with your group's chosen portfolio rationale and investment thesis."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "f6356379",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import sys\n",
+    "import os\n",
+    "sys.path.append(os.path.abspath('..'))\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "import matplotlib.pyplot as plt\n",
+    "\n",
+    "from src.yieldcurve import YieldCurve\n",
+    "from src.derivatives import EuropeanCall, EuropeanPut\n",
+    "from src.portfolio import EquityPosition, Portfolio"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "e8a6a3d8",
+   "metadata": {},
+   "source": [
+    "## 1. Yield Curve Construction\n",
+    "\n",
+    "The yield curve is constructed from zero rates across _ maturities spanning _ months to _ years, reflecting a normal upward-sloping term structure. This curve is used to discount all derivative instruments in the portfolio. Replace maturities zero rates"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "14622816",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "<src.yieldcurve.YieldCurve at 0x2696ea4b230>"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    }
+   ],
+   "source": [
+    "maturities = [0.25, 0.5, 1.0, 2.0, 5.0]\n",
+    "zero_rates = [0.042, 0.043, 0.045, 0.048, 0.052]\n",
+    "\n",
+    "curve = YieldCurve(maturities=maturities, zero_rates=zero_rates)\n",
+    "\n",
+    "curve"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "a3434aa6",
+   "metadata": {},
+   "source": [
+    "## 2. Instrument Construction\n",
+    "\n",
+    "The portfolio consists of three instruments: an equity position, a European call, and a European put. The call is struck slightly out-of-the-money at 105 and the put at 95, both with a 6-month expiry and 20% implied volatility. All options are priced off the yield curve constructed above.Update ticker, spot price, strikes, expiry, and volatility"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "213454f9",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "equity = EquityPosition(ticker=\"DEMO_STOCK\", spot=100.0)\n",
+    "\n",
+    "call = EuropeanCall(\n",
+    "    S0=100.0,\n",
+    "    K=105.0,\n",
+    "    T=0.5,\n",
+    "    sigma=0.20,\n",
+    "    yield_curve=curve\n",
+    ")\n",
+    "\n",
+    "put = EuropeanPut(\n",
+    "    S0=100.0,\n",
+    "    K=95.0,\n",
+    "    T=0.5,\n",
+    "    sigma=0.20,\n",
+    "    yield_curve=curve\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "a025851f",
+   "metadata": {},
+   "source": [
+    "## 3. Instrument Pricing and Delta Verification\n",
+    "\n",
+    "Each instrument is priced and its delta computed individually before portfolio assembly. The equity delta of 1.0 is exact by definition. The call price of _ and delta of _ are consistent with a slightly OTM Black-Scholes call, and the put price of _ and delta of _ are consistent with an OTM put at the same expiry and volatility."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "fba803b8",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Equity price: 100.0\n",
+      "Equity delta: 1.0\n",
+      "Call price: 4.4378\n",
+      "Call delta: 0.4513\n",
+      "Put price: 2.6325\n",
+      "Put delta: -0.2791\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"Equity price:\", round(equity.price(), 4))\n",
+    "print(\"Equity delta:\", round(equity.delta(), 4))\n",
+    "\n",
+    "print(\"Call price:\", round(call.price(), 4))\n",
+    "print(\"Call delta:\", round(call.delta(), 4))\n",
+    "\n",
+    "print(\"Put price:\", round(put.price(), 4))\n",
+    "print(\"Put delta:\", round(put.delta(), 4))"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "c7c56d77",
+   "metadata": {},
+   "source": [
+    "## 4. Portfolio Construction\n",
+    "\n",
+    "The three instruments are assembled into a single portfolio. The position is long 100 shares of equity, long 10 call contracts, and short 5 put contracts. The long equity forms the core directional exposure, the long calls provide additional upside optionality, and the short puts introduce a limited downside obligation that partially offsets the option premium costs. Update quantities and labels to our data"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "0236a434",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "portfolio = Portfolio()\n",
+    "\n",
+    "portfolio.add_position(equity, quantity=100, label=\"Long Equity\")\n",
+    "portfolio.add_position(call, quantity=10, label=\"Long Call\")\n",
+    "portfolio.add_position(put, quantity=-5, label=\"Short Put\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "5af29659",
+   "metadata": {},
+   "source": [
+    "## 5. Portfolio Position Table\n",
+    "\n",
+    "The position table provides a leg-by-leg breakdown of the portfolio, showing the label, quantity, market value, and delta contribution of each position."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "39cc5f1c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "position_df = portfolio.position_table()\n",
+    "position_df"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "bb49f707",
+   "metadata": {},
+   "source": [
+    "## 6. Core Portfolio Outputs\n",
+    "\n",
+    "The total portfolio value and aggregate delta are computed here. Value shows current mark-to-market of the book. Delta measures the portfolio's net sensitivity to a one-unit move"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "087f0ffe",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Portfolio Value: 10031.22\n",
+      "Portfolio Delta: 105.9091\n"
+     ]
+    }
+   ],
+   "source": [
+    "portfolio_value = portfolio.value()\n",
+    "portfolio_delta = portfolio.delta()\n",
+    "\n",
+    "print(\"Portfolio Value:\", round(portfolio_value, 2))\n",
+    "print(\"Portfolio Delta:\", round(portfolio_delta, 4))"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "0b4a2ccc",
+   "metadata": {},
+   "source": [
+    "## 7. Historical Value at Risk\n",
+    "\n",
+    "Historical VaR is estimated at the 95% and 90% confidence levels over a 1-day horizon using the portfolio's `historical_var` method. CI's provide a range of downside risk estimates that can be reported alongside each other in the risk summary. Replace `toy_returns` with the documented historical return series. "
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "315e9bbd",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "toy_returns = pd.Series([\n",
+    "    -0.025, -0.018, -0.012, -0.009, -0.004,\n",
+    "     0.001,  0.004,  0.006,  0.010,  0.015\n",
+    "])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "7acf23e9",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "hist_var_95 = portfolio.historical_var(toy_returns, alpha=0.95, horizon_days=1)\n",
+    "hist_var_90 = portfolio.historical_var(toy_returns, alpha=0.90, horizon_days=1)\n",
+    "\n",
+    "print(\"Historical VaR (95%, 1-day):\", round(hist_var_95, 2))\n",
+    "print(\"Historical VaR (90%, 1-day):\", round(hist_var_90, 2))"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "9327d661",
+   "metadata": {},
+   "source": [
+    "## 8. Portfolio Risk Summary\n",
+    "\n",
+    "Summarises key risks: portfolio value, delta, and both VaR figures. "
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "460e0423",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "risk_summary = pd.DataFrame({\n",
+    "    \"Metric\": [\n",
+    "        \"Portfolio Value\",\n",
+    "        \"Portfolio Delta\",\n",
+    "        \"Historical VaR (95%, 1-day)\",\n",
+    "        \"Historical VaR (90%, 1-day)\"\n",
+    "    ],\n",
+    "    \"Value\": [\n",
+    "        portfolio_value,\n",
+    "        portfolio_delta,\n",
+    "        hist_var_95,\n",
+    "        hist_var_90\n",
+    "    ]\n",
+    "})\n",
+    "\n",
+    "risk_summary"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "e4673dac",
+   "metadata": {},
+   "source": [
+    "## 9. Scenario Analysis — Helper Functions\n",
+    "\n",
+    "Two helper functions underpin the scenario engine. `shift_curve` applies a parallel shift to every zero rate on the yield curve. `build_scenario_portfolio` uses the shifted curve and a scaled spot price to reprice each instrument and reconstruct the full portfolio under shocked conditions, preserving the original strikes, maturities, volatilities, and position sizes."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "00adb49f",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def shift_curve(base_curve, rate_shift):\n",
+    "    \"\"\"\n",
+    "    Create a new yield curve with a simple parallel shift.\n",
+    "    \"\"\"\n",
+    "    shocked_rates = [r + rate_shift for r in base_curve.zero_rates]\n",
+    "    shocked_curve = YieldCurve(\n",
+    "        maturities=base_curve.maturities,\n",
+    "        zero_rates=shocked_rates\n",
+    "    )\n",
+    "    return shocked_curve"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "da5dc635",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def build_scenario_portfolio(price_shock=0.0, rate_shift=0.0):\n",
+    "    \"\"\"\n",
+    "    Rebuild the same portfolio under shocked inputs.\n",
+    "    \"\"\"\n",
+    "    shocked_curve = shift_curve(curve, rate_shift)\n",
+    "\n",
+    "    shocked_equity = EquityPosition(\n",
+    "        ticker=\"DEMO_STOCK\",\n",
+    "        spot=equity.spot * (1 + price_shock)\n",
+    "    )\n",
+    "\n",
+    "    shocked_call = EuropeanCall(\n",
+    "        S0=call.S0 * (1 + price_shock),\n",
+    "        K=call.K,\n",
+    "        T=call.T,\n",
+    "        sigma=call.sigma,\n",
+    "        yield_curve=shocked_curve\n",
+    "    )\n",
+    "\n",
+    "    shocked_put = EuropeanPut(\n",
+    "        S0=put.S0 * (1 + price_shock),\n",
+    "        K=put.K,\n",
+    "        T=put.T,\n",
+    "        sigma=put.sigma,\n",
+    "        yield_curve=shocked_curve\n",
+    "    )\n",
+    "\n",
+    "    shocked_portfolio = Portfolio()\n",
+    "    shocked_portfolio.add_position(shocked_equity, quantity=100, label=\"Long Equity\")\n",
+    "    shocked_portfolio.add_position(shocked_call, quantity=10, label=\"Long Call\")\n",
+    "    shocked_portfolio.add_position(shocked_put, quantity=-5, label=\"Short Put\")\n",
+    "\n",
+    "    return shocked_portfolio"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "220578bb",
+   "metadata": {},
+   "source": [
+    "## 10. Scenario Analysis — Results\n",
+    "\n",
+    "Four scenarios are run: a ±5% move in the underlying and a ±50 basis point parallel shift in the yield curve. For each, the portfolio is fully repriced and the P&L and percentage change relative to the base value are recorded. The equity shocks produce the largest moves, consistent with the portfolio's large long-delta position, while the rate shocks have a comparatively small effect given the short maturities of the options. Need to change this to relavent to our portfolio"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "9d776840",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "base_value = portfolio.value()\n",
+    "\n",
+    "scenario_inputs = [\n",
+    "    {\"Scenario\": \"Underlying +5%\", \"price_shock\":  0.05, \"rate_shift\":  0.0},\n",
+    "    {\"Scenario\": \"Underlying -5%\", \"price_shock\": -0.05, \"rate_shift\":  0.0},\n",
+    "    {\"Scenario\": \"Rates +50bps\",   \"price_shock\":  0.0,  \"rate_shift\":  0.005},\n",
+    "    {\"Scenario\": \"Rates -50bps\",   \"price_shock\":  0.0,  \"rate_shift\": -0.005},\n",
+    "]"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "ab96d83b",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/html": [],
+      "text/plain": [
+       "         Scenario    Base Value  Shocked Value        P&L  % Change\n",
+       "0  Underlying +5%  10031.215463  10562.863752  531.648289  0.052999\n",
+       "1  Underlying -5%  10031.215463   9503.535919 -527.679544 -0.052604\n",
+       "2    Rates +50bps  10031.215463  10032.618003    1.402540  0.000140\n",
+       "3    Rates -50bps  10031.215463  10029.819497   -1.395966 -0.000139"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    }
+   ],
+   "source": [
+    "scenario_results = []\n",
+    "\n",
+    "for s in scenario_inputs:\n",
+    "    shocked_portfolio = build_scenario_portfolio(\n",
+    "        price_shock=s[\"price_shock\"],\n",
+    "        rate_shift=s[\"rate_shift\"]\n",
+    "    )\n",
+    "\n",
+    "    shocked_value = shocked_portfolio.value()\n",
+    "    pnl = shocked_value - base_value\n",
+    "    pct_change = pnl / base_value if base_value != 0 else np.nan\n",
+    "\n",
+    "    scenario_results.append({\n",
+    "        \"Scenario\": s[\"Scenario\"],\n",
+    "        \"Base Value\": base_value,\n",
+    "        \"Shocked Value\": shocked_value,\n",
+    "        \"P&L\": pnl,\n",
+    "        \"% Change\": pct_change\n",
+    "    })\n",
+    "\n",
+    "scenario_df = pd.DataFrame(scenario_results)\n",
+    "scenario_df"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "4a112e2e",
+   "metadata": {},
+   "source": [
+    "## 11. Scenario P&L Visualisation\n",
+    "\n",
+    "The scenario P&L results are plotted as a bar chart. The chart makes the asymmetry of the portfolio's risk profile immediately apparent: equity price shocks dominate the risk budget, while interest rate movements have a minimal impact at these maturities."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "f7ac44cc",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.figure(figsize=(8, 5))\n",
+    "plt.bar(scenario_df[\"Scenario\"], scenario_df[\"P&L\"])\n",
+    "plt.axhline(0, color=\"black\", linewidth=1)\n",
+    "plt.title(\"Scenario Analysis: Portfolio P&L\")\n",
+    "plt.ylabel(\"P&L\")\n",
+    "plt.xlabel(\"Scenario\")\n",
+    "plt.tight_layout()\n",
+    "plt.show()"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python",
+   "version": "3.14.5"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}
